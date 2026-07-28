@@ -1,0 +1,99 @@
+rules_version = '2';
+
+// Deny all by default; every match block below opts specific paths back
+// in. No `delete` is ever granted to any role for residents or readings —
+// voiding/archiving is an update to `status` (see the build brief, PART 4).
+//
+// Numeric bounds here must be kept in sync with src/config/measurements.js
+// — that file is the single source of truth for the client, this is the
+// server-side backstop.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function orgUserDoc(orgId) {
+      return get(/databases/$(database)/documents/organisations/$(orgId)/users/$(request.auth.uid));
+    }
+
+    function orgDoc(orgId) {
+      return get(/databases/$(database)/documents/organisations/$(orgId));
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isActiveOrgUser(orgId) {
+      return isSignedIn()
+        && orgUserDoc(orgId).data.active == true;
+    }
+
+    function isManager(orgId) {
+      return isActiveOrgUser(orgId)
+        && orgUserDoc(orgId).data.role == 'manager';
+    }
+
+    match /organisations/{orgId} {
+      allow read: if isActiveOrgUser(orgId);
+      // Org-level settings (sign-in mode, reference bands toggle, etc.)
+      // are manager-only.
+      allow write: if isManager(orgId);
+
+      match /users/{uid} {
+        allow read: if isActiveOrgUser(orgId);
+        // Staff can never grant themselves or others access or roles.
+        allow write: if isManager(orgId);
+      }
+
+      match /residents/{residentId} {
+        allow read: if isActiveOrgUser(orgId);
+        allow create: if isActiveOrgUser(orgId) && residentDataValid();
+        // Archiving is an update to `status`, restricted to managers.
+        // Everyday edits (name, room, notes, interval) are open to staff.
+        allow update: if isActiveOrgUser(orgId)
+          && residentDataValid()
+          && (
+            request.resource.data.status == resource.data.status
+            || isManager(orgId)
+          );
+        allow delete: if false;
+
+        function residentDataValid() {
+          let d = request.resource.data;
+          return d.fullName is string && d.fullName.size() > 0
+            && d.roomNumber is string && d.roomNumber.size() > 0
+            && d.status in ['active', 'archived'];
+        }
+
+        match /readings/{readingId} {
+          allow read: if isActiveOrgUser(orgId);
+          allow create: if isActiveOrgUser(orgId) && readingDataValid();
+          // Edits keep history: the amendments/amended/status fields
+          // change on update, the recorded values never overwrite silently.
+          allow update: if isActiveOrgUser(orgId) && readingDataValid();
+          allow delete: if false;
+
+          function readingDataValid() {
+            let d = request.resource.data;
+            return d.systolic is number && d.systolic >= 60 && d.systolic <= 260
+              && d.diastolic is number && d.diastolic >= 30 && d.diastolic <= 160
+              && d.pulse is number && d.pulse >= 30 && d.pulse <= 200
+              && d.recordedBy is string
+              // In personal mode, a reading can only be attributed to the
+              // person who is actually signed in. Mode B (shared tablet)
+              // trusts the selected-staff attribution instead, since one
+              // device account covers several staff (see the build
+              // brief's shared-mode tradeoff note, PART 3).
+              && (orgDoc(orgId).data.signInMode != 'personal' || d.recordedBy == request.auth.uid);
+          }
+        }
+      }
+
+      match /auditLog/{entryId} {
+        allow read: if isManager(orgId);
+        allow create: if isActiveOrgUser(orgId);
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+  }
+}

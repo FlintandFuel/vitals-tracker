@@ -1,0 +1,89 @@
+@import 'tailwindcss';
+
+/*
+ * Design tokens. One accent colour for actions, a separate reserved set
+ * for status (never colour alone — every status also carries a word/shape).
+ * Text sizes are expressed relative to the root font-size so the
+ * Normal/Large/Extra large setting (set on <html data-text-size>) scales
+ * everything together.
+ */
+@theme {
+  --font-sans: -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  --color-accent: #0b6b64;
+  --color-accent-dark: #084f4a;
+  --color-accent-contrast: #ffffff;
+
+  --color-status-good: #15803d;
+  --color-status-good-bg: #e7f5ec;
+  --color-status-due: #b45309;
+  --color-status-due-bg: #fdf1e0;
+  --color-status-overdue: #b91c1c;
+  --color-status-overdue-bg: #fbe9e9;
+
+  --color-ink: #14171a;
+  --color-ink-muted: #3f4650;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f2f4f5;
+  --color-border: #c7ccd1;
+
+  --text-body: 1rem;
+  --text-name: 1.25rem;
+  --text-number: 1.35rem;
+  --text-entry: 2.5rem;
+}
+
+/* A half-supported dark mode on a clinical record-keeping app is a
+   legibility failure, so a single light theme is forced everywhere. */
+:root {
+  color-scheme: only light;
+}
+
+html {
+  /* Normal size: 1rem = 18px, meeting the 18px body-text minimum. */
+  font-size: 18px;
+}
+
+html[data-text-size='large'] {
+  font-size: 21px;
+}
+
+html[data-text-size='extra-large'] {
+  font-size: 25px;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  color: var(--color-ink);
+  background: var(--color-surface-muted);
+  /* Stops a stray downward swipe pulling to refresh mid-entry. */
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  /* 100dvh, never 100vh: iOS Safari's collapsing address bar makes 100vh
+     jump the whole layout on scroll. */
+  min-height: 100dvh;
+}
+
+button {
+  font-family: inherit;
+}
+
+input,
+select,
+textarea {
+  font-family: inherit;
+  /* Below 16px iOS Safari auto-zooms on focus, causing a layout lurch. */
+  font-size: 16px;
+}
